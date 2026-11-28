@@ -66,16 +66,24 @@ function piirraKalenteri() {
     b.setAttribute('aria-label', `Luukku ${n}${lukittu ? ', aukeaa ' + n + '. joulukuuta' : ''}`);
     b.addEventListener('click', () => {
       if (lukittu) {
-        $('viesti').textContent = `Luukku ${n} aukeaa ${n}. joulukuuta. Maltahan vielä!`;
+        naytaViesti(`Luukku ${n} aukeaa ${n}. joulukuuta. Maltahan vielä!`);
         b.classList.remove('tarise');
         void b.offsetWidth;
         b.classList.add('tarise');
       } else {
-        avaaSatu(n);
+        Yllatykset.avaaLuukku(b, n);
+        avaaSatu(n); // heti napautuksesta, jotta puhelin sallii äänen
       }
     });
     kalenteri.appendChild(b);
   });
+}
+
+let viestiAjastin = null;
+function naytaViesti(teksti) {
+  $('viesti').textContent = teksti;
+  clearTimeout(viestiAjastin);
+  viestiAjastin = setTimeout(() => { $('viesti').textContent = ''; }, 5000);
 }
 
 // ---------- Ääni ----------

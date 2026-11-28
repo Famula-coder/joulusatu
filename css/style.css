@@ -262,3 +262,64 @@ html, body {
 
 /* Ilman otsikkoa kuva ei saa jäädä kiinni yläreunan nappeihin. */
 .satu h2[hidden] + .kuva { margin-top: 12px; }
+
+/* ---------- Aukeava luukku ---------- */
+.avaus {
+  position: fixed; inset: 0; z-index: 15;
+  display: grid; place-items: center;
+  background: rgba(24, 14, 8, .82);
+  cursor: pointer;
+  transition: opacity .5s;
+}
+.avaus.haipuu { opacity: 0; pointer-events: none; }
+.avaus-aukko {
+  position: relative;
+  width: min(78vw, 52vh, 460px);
+  aspect-ratio: 3 / 4;
+  perspective: 1100px;
+}
+.avaus-kuva {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 55%, #fff5c8, #f4b54c 60%, #a9601f);
+  box-shadow: 0 0 0 6px #5e3a1e, 0 0 0 9px #b98a48;
+  transition: box-shadow 1s;
+}
+.avaus-kuva img { width: 100%; height: 100%; object-fit: cover; animation: kajastus 1.6s ease-out; }
+@keyframes kajastus { from { opacity: 0; filter: brightness(1.8) sepia(.6); } }
+.avaus.auki .avaus-kuva { box-shadow: 0 0 0 6px #5e3a1e, 0 0 0 9px #f3d489, 0 0 70px 26px rgba(255, 190, 80, .75); }
+.avaus-ovi {
+  position: absolute; top: 0; bottom: 0;
+  width: 50%;
+  background: repeating-linear-gradient(90deg, #9a6238 0 22px, #7d4c29 22px 25px);
+  box-shadow: inset 0 0 0 5px #5e3a1e, inset 0 0 0 8px #b97a48;
+  backface-visibility: hidden;
+  transition: transform 1.2s cubic-bezier(.45, .05, .3, 1);
+}
+.avaus-ovi.vasen { left: 0; transform-origin: left center; border-radius: 14px 0 0 14px; }
+.avaus-ovi.oikea { right: 0; transform-origin: right center; border-radius: 0 14px 14px 0; }
+.avaus-ovi::after {
+  content: ""; position: absolute; top: 50%;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe7a8, #8a5c14);
+}
+.avaus-ovi.vasen::after { right: 14px; }
+.avaus-ovi.oikea::after { left: 14px; }
+.avaus.auki .avaus-ovi.vasen { transform: rotateY(-112deg); }
+.avaus.auki .avaus-ovi.oikea { transform: rotateY(112deg); }
+.avaus-numero {
+  position: absolute; top: 22%; left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid; place-items: center;
+  width: 34%; aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fbf0d4;
+  border: 4px solid #5e3a1e;
+  font-family: var(--otsikkofontti);
+  font-weight: 900;
+  font-size: clamp(2rem, 13vw, 4.2rem);
+  color: #8c2a1c;
+  transition: opacity .3s;
+}
+.avaus.auki .avaus-numero { opacity: 0; }
