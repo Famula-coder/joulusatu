@@ -1,4 +1,4 @@
-// Papan joulukalenteri – kalenteri, satunäkymä ja ääneen luku.
+// Mummulan joulukalenteri – kalenteri, satunäkymä ja ääneen luku.
 // Kannen maalaa js/maalaus.js. Satujen kuvat tulevat kansiosta kuvitus/ (js/sadunkuvat.js).
 
 const VUOSI = 2026;
