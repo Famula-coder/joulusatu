@@ -1,4 +1,4 @@
-// Satujen kuvat ovat Papan omia kuvia kansiossa kuvitus/:
+// Satujen kuvat ovat omia kuvia kansiossa kuvitus/:
 //   Luukku1-1.jpg, Luukku1-2.jpg, ...  (käy myös .jpeg, .png, .webp)
 // Jos luukulla ei ole vielä kuvia, näytetään mökki kansimaalauksesta.
 

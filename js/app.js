@@ -116,7 +116,7 @@ function lopetaAani() {
   paivitaKuuntele();
 }
 
-// Papan lukema satu: yksi äänite per luukku, aani/Luukku1.m4a jne.
+// Ääneen luettu satu: yksi äänite per luukku, aani/Luukku1.m4a jne.
 // Jos äänitettä ei ole, Kuuntele-nappi piilotetaan. Koneääntä ei käytetä.
 // Kutsutaan suoraan luukun napautuksesta, jotta puhelin sallii äänen.
 function aloitaAani(luukku) {
