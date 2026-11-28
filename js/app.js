@@ -154,6 +154,7 @@ async function avaaSatu(n) {
   const aani = aloitaAani(n);
   $('satu').hidden = false;
   $('satu-otsikko').textContent = `Luukku ${n}`;
+  $('satu-otsikko').hidden = false;
   $('kuva').replaceChildren();
   $('teksti').replaceChildren();
   $('napit').replaceChildren();
@@ -231,6 +232,8 @@ function naytaSivu(i) {
   const sivu = sivut[i];
   if (!sivu) return;
   nykyinen.sivu = i;
+  // Otsikko näkyy vain luukun ensimmäisellä sivulla.
+  $('satu-otsikko').hidden = i > 0;
 
   const kuva = $('kuva');
   kuva.classList.toggle('oma', !!sivu.kuva);
@@ -242,7 +245,9 @@ function naytaSivu(i) {
   const siirry = (s) => {
     const kohdat = ajat[nykyinen.luukku];
     const a = nykyinen.aani;
-    if (soiva === a && kohdat && kohdat.length === sivut.length) {
+    // Ääntä siirretään vain, jos siihen kohtaan voi jo kelata. Muuten vaihtuu pelkkä sivu.
+    const voiKelata = a.seekable.length > 0 && a.seekable.end(a.seekable.length - 1) >= (kohdat ? kohdat[s] : 0);
+    if (soiva === a && voiKelata && kohdat && kohdat.length === sivut.length) {
       a.currentTime = kohdat[s];
       nykyinen.aanisivu = s;
     }

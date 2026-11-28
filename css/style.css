@@ -259,3 +259,6 @@ html, body {
   background: #fff; color: var(--muste);
 }
 .salavirhe { min-height: 1.4em; margin: 0; font-weight: 800; color: var(--punainen-tumma); }
+
+/* Ilman otsikkoa kuva ei saa jäädä kiinni yläreunan nappeihin. */
+.satu h2[hidden] + .kuva { margin-top: 12px; }
