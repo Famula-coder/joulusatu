@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#081329">
+  <title>Kivijärven jouluseimi – Papan joulukalenteri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="kansi">
+    <canvas id="maalaus" class="kangas" role="img" aria-label="Maalaus: punainen sukumökki talviyössä, ikkunoissa valot ja taivaalla revontulet"></canvas>
+    <canvas id="elava" class="kangas elava" aria-hidden="true"></canvas>
+    <div class="otsikko">
+      <p class="ylaotsikko">Papan joulukalenteri · Ruokolahti</p>
+      <h1>Kivijärven jouluseimi</h1>
+    </div>
+    <div id="kalenteri" class="luukut" aria-label="Joulukalenterin luukut"></div>
+  </main>
+
+  <p id="viesti" class="viesti" role="status" aria-live="polite"></p>
+
+  <section id="satu" class="satu" hidden aria-labelledby="satu-otsikko">
+    <div class="satu-sisus">
+      <div class="satu-yla">
+        <button id="sulje" class="pikkunappi" type="button">← Kalenteriin</button>
+        <button id="kuuntele" class="pikkunappi" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span id="kuuntele-teksti">Kuuntele</span>
+        </button>
+      </div>
+      <h2 id="satu-otsikko"></h2>
+      <div id="kuva" class="kuva"></div>
+      <div id="teksti" class="teksti"></div>
+      <p id="sivu" class="sivu"></p>
+      <div id="napit" class="napit"></div>
+    </div>
+  </section>
+
+  <script src="js/kuvitus.js"></script>
+  <script src="js/maalaus.js"></script>
+  <script>window.SUOJA_ASETUS = {"suola":"og5+QnRky5YnIL4xbLalhQ==","kierrokset":600000,"testi":"dmysv5NqCkrFv064ipYpfsoBgQ+z8IaCvcZ9xfS7mMHywb5vJwtCTw=="};</script>
+  <script src="js/suoja.js"></script>
+  <script src="js/sadunkuvat.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
