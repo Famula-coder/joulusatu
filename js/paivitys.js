@@ -1,5 +1,6 @@
 // Uuden version tunnistus. Julkaisu kirjoittaa sivulle window.VERSIO ja tiedoston versio.json.
-// Jos ne eroavat, näytetään iso nappi, jolla sivu haetaan uudelleen.
+// Jos ne eroavat, sivu hakee uuden version itse. Kesken sadun tai kirjoittamisen odotetaan.
+// Iso nappi näytetään vain, jos automaattinen haku ei jostain syystä tuonut uutta versiota.
 // Omalla koneella (ei window.VERSIO) mitään ei tehdä.
 
 (() => {
@@ -7,6 +8,7 @@
   if (!nykyinen) return;
   const VALI = 10 * 60 * 1000;
   let nappi = null;
+  let odottava = null;
 
   function paivita(uusi) {
     // Uusi osoite ohittaa puhelimen välimuistin. Muut valinnat (esim. esikatselu) säilyvät.
@@ -28,16 +30,34 @@
     nappi.onclick = () => paivita(uusi);
   }
 
+  // Käyttäjää ei keskeytetä: ei kesken sadun eikä kesken salasanan kirjoittamisen.
+  function kiireinen() {
+    const satu = document.getElementById('satu');
+    const kentta = document.getElementById('salasana');
+    return !satu.hidden || !!(kentta && kentta.value);
+  }
+
+  // Sama versio haetaan itsestään vain kerran, ettei sivu jää latautumaan loputtomasti.
+  const yritetty = (uusi) => new URL(location.href).searchParams.get('u') === uusi;
+
+  function toimi() {
+    if (!odottava) return;
+    if (yritetty(odottava)) naytaNappi(odottava);
+    else if (!kiireinen()) paivita(odottava);
+  }
+
   async function tarkista() {
     try {
       const vastaus = await fetch(`versio.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!vastaus.ok) return;
       const { versio } = await vastaus.json();
-      if (versio && versio !== nykyinen) naytaNappi(versio);
+      if (versio && versio !== nykyinen) { odottava = versio; toimi(); }
     } catch { /* ei nettiyhteyttä, kokeillaan myöhemmin uudelleen */ }
   }
 
   tarkista();
+  // Kun satu suljetaan, odottanut päivitys haetaan heti.
+  new MutationObserver(toimi).observe(document.getElementById('satu'), { attributes: true, attributeFilter: ['hidden'] });
   // Kotinäytön sovellus jää usein taustalle auki, joten tarkistetaan aina kun siihen palataan.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tarkista(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) tarkista(); });
