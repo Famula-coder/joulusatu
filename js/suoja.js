@@ -34,7 +34,7 @@ const Suoja = (() => {
   // Palauttaa tiedoston sisällön vastauksena, tai null jos tiedostoa ei ole.
   async function hae(polku) {
     await valmis;
-    const vastaus = await fetch(asetus ? `${polku}.bin` : polku);
+    const vastaus = await fetch(asetus ? `${polku}.bin?v=${window.VERSIO || ''}` : polku);
     if (!vastaus.ok) return null;
     if (!asetus) return vastaus;
     const selko = await pura(new Uint8Array(await vastaus.arrayBuffer()), avain);
@@ -55,7 +55,7 @@ const Suoja = (() => {
       <form class="salalomake">
         <h2>Kivijärven jouluseimi</h2>
         <label for="salasana">Kirjoita salasana</label>
-        <input id="salasana" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" required>
+        <input id="salasana" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         <button class="nappi" type="submit">Avaa kalenteri</button>
         <p class="salavirhe" role="alert"></p>
       </form>`;

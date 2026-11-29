@@ -323,3 +323,26 @@ html, body {
   transition: opacity .3s;
 }
 .avaus.auki .avaus-numero { opacity: 0; }
+
+/* ---------- Päivitysnappi: iso, selvä ja lapsellekin helppo ---------- */
+.paivitys {
+  position: fixed; z-index: 30;
+  left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 32px)); min-height: 88px;
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 14px 20px;
+  font: inherit; color: #fff; background: var(--punainen);
+  border: 4px solid var(--kulta); border-radius: 22px;
+  box-shadow: 0 6px 0 var(--punainen-tumma), 0 16px 40px rgba(0, 0, 0, .55);
+  cursor: pointer;
+  animation: paivitys-syke 1.4s ease-in-out infinite;
+}
+.paivitys svg { flex-shrink: 0; }
+.paivitys span { display: flex; flex-direction: column; line-height: 1.2; }
+.paivitys strong { font-family: var(--otsikkofontti); font-size: 1.75rem; }
+.paivitys small { font-size: 1rem; font-weight: 800; }
+/* Kesken sadun nappi ei häiritse, vaan näkyy kalenteriin palatessa. */
+body:has(#satu:not([hidden])) .paivitys { display: none; }
+@keyframes paivitys-syke { 50% { transform: translateX(-50%) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .paivitys { animation: none; } }

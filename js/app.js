@@ -272,7 +272,11 @@ function naytaSivu(i) {
 // ---------- Käynnistys ----------
 
 // Kun puhelin käännetään, kansi maalataan uuteen muotoon.
+// Näppäimistö muuttaa vain korkeutta. Silloin ei saa ladata uudelleen, tai kirjoitus katkeaa.
+let leveys = window.innerWidth;
 window.addEventListener('resize', () => {
+  if (window.innerWidth === leveys || document.querySelector('.salaruutu')) return;
+  leveys = window.innerWidth;
   const korkea = window.innerWidth < 600 && window.innerHeight > window.innerWidth;
   if (korkea !== KORKEA && $('satu').hidden) location.reload();
 });
