@@ -1,0 +1,65 @@
+/* Kuuntele koko satu. */
+.koko-avaa {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  flex-shrink: 0;
+  width: min(420px, calc(100% - 32px)); min-height: 60px;
+  margin: 14px auto;
+  padding: 10px 22px;
+  font-family: var(--otsikkofontti); font-size: 1.35rem; font-weight: 700;
+  color: #fff3d6; background: #a8382a;
+  border: 3px solid #efe1bd; border-radius: 16px;
+  box-shadow: 0 4px 0 #5f1c14;
+  cursor: pointer;
+}
+.koko-avaa[hidden], .koko-palkki[hidden], .koko-valinta [hidden][hidden] { display: none; }
+.koko-avaa:active { transform: translateY(3px); box-shadow: 0 1px 0 #5f1c14; }
+.koko-avaa:focus-visible { outline: 4px solid var(--kulta); outline-offset: 2px; }
+
+.koko-palkki {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px;
+  margin-top: 10px; padding: 0 4px;
+  color: #6d583e;
+}
+.koko-palkki button {
+  font: inherit; font-weight: 800; min-height: 44px; padding: 6px 4px;
+  border: 0; background: none; color: var(--punainen-tumma);
+  text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
+}
+.koko-palkki p { flex-basis: 100%; margin: 4px 0; padding: 10px 14px; border-radius: 12px; background: #f6e7c4; color: var(--muste); }
+.koko-palkki p:empty { display: none; }
+
+/* Seuraavan luukun nimi hetken näkyvissä. Ääni jatkuu samalla. */
+.koko-nimi {
+  position: fixed; inset: 0; z-index: 14;
+  display: grid; place-items: center; padding: 24px;
+  background: rgba(8, 19, 41, .97);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .5s, visibility 0s .5s;
+}
+.koko-nimi.nakyy { opacity: 1; visibility: visible; transition: opacity .25s; }
+.koko-nimi p { margin: 0; text-align: center; color: #fbe9b8; }
+.koko-nimi small { display: block; margin-bottom: 8px; font-size: 1.25rem; font-weight: 800; }
+.koko-nimi strong { font-family: var(--otsikkofontti); font-weight: 900; font-size: clamp(2rem, 9vw, 3.6rem); line-height: 1.1; text-wrap: balance; }
+
+.koko-valinta {
+  width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
+  padding: 22px 20px; overflow-y: auto;
+  border: 2px solid #6a4224; border-radius: 22px;
+  color: var(--muste); background: var(--paperi); text-align: center;
+}
+.koko-valinta::backdrop { background: rgba(24, 14, 8, .78); }
+.koko-valinta h2 { margin: 0 0 8px; font-family: var(--otsikkofontti); font-weight: 900; font-size: 1.9rem; color: var(--punainen); }
+.koko-valinta h3 { margin: 22px 0 10px; font-size: 1.1rem; font-weight: 800; }
+.koko-valinta p { margin: 0 0 16px; line-height: 1.5; }
+.koko-valinta .nappi { display: block; width: 100%; margin: 0 0 16px; background: var(--punainen); box-shadow: 0 6px 0 var(--punainen-tumma); }
+.koko-valinta .nappi.toinen { background: var(--vihrea); box-shadow: 0 6px 0 var(--vihrea-tumma); }
+.koko-luukut { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 18px; }
+.koko-luukut button {
+  min-height: 46px; padding: 0;
+  font-family: var(--otsikkofontti); font-size: 1.2rem; font-weight: 700;
+  color: #8c2a1c; background: #fff4d6;
+  border: 2px solid #6a4224; border-radius: 8px; cursor: pointer;
+}
+.koko-luukut button[aria-current] { color: #fff3d6; background: #a8382a; }
+.koko-luukut button:focus-visible { outline: 3px solid var(--kulta); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .koko-nimi { transition: none; } }
