@@ -1,5 +1,5 @@
 // "Kuuntele koko satu" – luukut 1–24 peräkkäin yhtenä tarinana.
-// Näkyy jouluaattona, kun luukku 24 on avattu. Ladataan js/app.js:n jälkeen,
+// Näkyy kaikille jouluaatosta alkaen. Ladataan js/app.js:n jälkeen,
 // jonka toimintoja (ajat, nykyinen, soiva, naytaSivu, asetaNapit…) tämä käyttää. Koneääntä ei käytetä.
 
 const KokoSatu = (() => {
@@ -317,8 +317,8 @@ const KokoSatu = (() => {
     if (!koko) lataa(kohta ? kohta.luukku : 1).lupaus.catch(() => {}); // valmiiksi, niin ääni alkaa heti
   }
 
-  // Näkyvissä jouluaatosta alkaen, kun luukku 24 on avattu. Esikatselussa aina.
-  const saaNakya = () => ESIKATSELU || (avoinnaAsti() >= VIIMEINEN && lueAvatut().includes(VIIMEINEN));
+  // Näkyvissä kaikille jouluaatosta alkaen, vaikka luukkua 24 ei olisi avattu. Esikatselussa aina.
+  const saaNakya = () => ESIKATSELU || avoinnaAsti() >= VIIMEINEN;
   const paivitaNappi = () => { $('koko-avaa').hidden = !saaNakya(); };
 
   // ---------- Rakenne ----------
