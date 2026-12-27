@@ -354,3 +354,6 @@ body:has(#satu:not([hidden])) .paivitys small { font-size: .85rem; }
 body:has(.paivitys) .satu { padding-top: calc(max(10px, env(safe-area-inset-top, 0px)) + 72px); }
 @keyframes paivitys-syke { 50% { transform: translateX(-50%) scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .paivitys { animation: none; } }
+
+/* Julkaisun aika kalenterin alla: tästä näkee, onko uusin versio käytössä. */
+.versiomerkki { margin: 18px 0 28px; text-align: center; font-size: .85rem; font-weight: 600; color: rgba(255, 255, 255, .55); }

@@ -6,6 +6,12 @@
 (() => {
   const nykyinen = window.VERSIO;
   if (!nykyinen) return;
+  if (window.VERSIO_AIKA) {
+    const merkki = document.createElement('p');
+    merkki.className = 'versiomerkki';
+    merkki.textContent = `Versio ${window.VERSIO_AIKA}`;
+    document.querySelector('.kansi').insertAdjacentElement('afterend', merkki);
+  }
   const VALI = 10 * 60 * 1000;
   const VIIVE = 4000;
   let nappi = null;
