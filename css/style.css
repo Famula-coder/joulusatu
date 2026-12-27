@@ -340,9 +340,17 @@ html, body {
 }
 .paivitys svg { flex-shrink: 0; }
 .paivitys span { display: flex; flex-direction: column; line-height: 1.2; }
-.paivitys strong { font-family: var(--otsikkofontti); font-size: 1.75rem; }
+.paivitys strong { font-family: var(--otsikkofontti); font-size: 1.4rem; }
 .paivitys small { font-size: 1rem; font-weight: 800; }
-/* Kesken sadun nappi ei häiritse, vaan näkyy kalenteriin palatessa. */
-body:has(#satu:not([hidden])) .paivitys { display: none; }
+/* Kesken sadun lappu näkyy pienempänä ylhäällä, ettei se peitä sadun nappeja. */
+body:has(#satu:not([hidden])) .paivitys {
+  top: max(10px, env(safe-area-inset-top, 0px)); bottom: auto;
+  min-height: 0; padding: 8px 14px; gap: 10px; border-width: 3px;
+}
+body:has(#satu:not([hidden])) .paivitys svg { width: 30px; height: 30px; }
+body:has(#satu:not([hidden])) .paivitys strong { font-size: 1.1rem; }
+body:has(#satu:not([hidden])) .paivitys small { font-size: .85rem; }
+/* Satua siirretään lapun alle, jotta Kalenteriin- ja Tauko-napit jäävät näkyviin. */
+body:has(.paivitys) .satu { padding-top: calc(max(10px, env(safe-area-inset-top, 0px)) + 72px); }
 @keyframes paivitys-syke { 50% { transform: translateX(-50%) scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .paivitys { animation: none; } }

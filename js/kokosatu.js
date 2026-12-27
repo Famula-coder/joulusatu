@@ -73,6 +73,7 @@ const KokoSatu = (() => {
     let tallennettu = 0;
     const oikea = () => koko && koko.aani === a && nykyinen && nykyinen.aani === a && a.dataset.luukku === String(koko.luukku);
     for (const e of ['play', 'pause', 'ended']) a.addEventListener(e, paivitaKuuntele);
+    a.addEventListener('playing', () => { if (a.dataset.luukku) soitettava = null; });
     a.addEventListener('timeupdate', () => {
       if (!oikea()) return;
       seuraaAanta(a);
@@ -124,18 +125,47 @@ const KokoSatu = (() => {
     if (document.visibilityState === 'visible' && uusiYritys) uusiYritys();
   });
 
+  // Sekunnin hiljaisuus, joka soi silmukassa odotuksen ajan (pelkkä yhden näytteen ääni ei kelpaa kaikille puhelimille).
+  const HILJAINEN = (() => {
+    const n = 8000, b = new ArrayBuffer(44 + n), d = new DataView(b);
+    const k = (o, t) => [...t].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+    k(0, 'RIFF'); d.setUint32(4, 36 + n, true); k(8, 'WAVE'); k(12, 'fmt ');
+    d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+    d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true);
+    k(36, 'data'); d.setUint32(40, n, true); new Uint8Array(b, 44).fill(128);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  })();
   function hiljaa() {
     const a = koko.aani;
     delete a.dataset.luukku;
     a.loop = true;
-    if (a.src !== HILJAISUUS) a.src = HILJAISUUS;
-    a.play().catch(() => {});
+    if (a.src !== HILJAINEN) a.src = HILJAINEN;
+    soita(a);
   }
 
+  // Ääni käynnistetään sitkeästi: jos puhelin ei heti anna soittaa, yritetään uudelleen,
+  // kun ääni on latautunut, hetken päästä, kun näyttö avataan tai kun ruutua kosketetaan.
+  let soitettava = null;
+  function soita(a) {
+    soitettava = a;
+    let kerta = 0;
+    const yrita = () => {
+      if (soitettava !== a || !koko || koko.aani !== a || !a.paused) return;
+      a.play().catch(() => { if (++kerta <= 8) setTimeout(yrita, 500 * kerta); });
+    };
+    a.addEventListener('canplay', yrita, { once: true });
+    a.play().then(paivitaKuuntele, () => { paivitaKuuntele(); setTimeout(yrita, 300); });
+  }
+  const yritaHeti = () => { if (soitettava && koko && soitettava.paused) soitettava.play().catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') yritaHeti(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#kuuntele')) yritaHeti(); }, true);
+  $('kuuntele').addEventListener('click', () => { soitettava = null; }, true); // oma tauko-painallus pysyy taukona
+
   // Seuraava luukku ladataan valmiiksi. Jos haku ei onnistu, yritetään uudelleen, kunnes onnistuu.
-  function esilataa(n) {
+  function esilataa(n, sitten = null) {
     const oma = vuoro;
-    lataa(n).lupaus.catch(() => setTimeout(() => { if (koko && oma === vuoro) esilataa(n); }, 20000));
+    lataa(n).lupaus.then(() => { if (sitten && koko && oma === vuoro) esilataa(sitten); },
+      () => setTimeout(() => { if (koko && oma === vuoro) esilataa(n, sitten); }, 20000));
   }
 
   function nayta(n, v, aika) {
@@ -152,7 +182,7 @@ const KokoSatu = (() => {
       a.src = v.aani;
       if (aika > 0) a.currentTime = aika;
       $('kuuntele').hidden = false;
-      a.play().catch(paivitaKuuntele);
+      soita(a);
     } else {
       a.pause();
       delete a.dataset.luukku;
@@ -161,8 +191,8 @@ const KokoSatu = (() => {
     naytaSivu(alkusivu);
     naytaNimi(n, v.otsikko);
     lukitusnaytto(n, v.otsikko);
-    siivoa(n, n + 1);
-    if (n < VIIMEINEN) esilataa(n + 1);
+    siivoa(n, n + 1, n + 2);
+    if (n < VIIMEINEN) esilataa(n + 1, n + 2 <= VIIMEINEN ? n + 2 : null);
   }
 
   // Puhelimen lukitusnäytön nimi ja painikkeet.
@@ -174,6 +204,8 @@ const KokoSatu = (() => {
     });
     navigator.mediaSession.setActionHandler('previoustrack', n > 1 ? () => siirry(n - 1) : null);
     navigator.mediaSession.setActionHandler('nexttrack', n < VIIMEINEN ? () => siirry(n + 1) : null);
+    navigator.mediaSession.setActionHandler('play', () => { if (koko) koko.aani.play().catch(() => {}); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (koko) { soitettava = null; koko.aani.pause(); } });
   }
 
   // ---------- Näkymä ----------
@@ -198,12 +230,14 @@ const KokoSatu = (() => {
     }
     // Hetken hiljaisuus napautuksen aikana saa puhelimen sallimaan toiston, vaikka lataus kestäisi.
     if (!lataa(n).valmis) hiljaa();
+    else { koko.aani.src = HILJAINEN; koko.aani.play().catch(() => {}); } // napautus avaa äänen käyttöön
     siirry(n, aika);
   }
 
   function lopeta() {
     vuoro++;
     uusiYritys = null;
+    soitettava = null;
     koko = null;
     nykyinen = null;
     siivoa();
@@ -213,7 +247,7 @@ const KokoSatu = (() => {
     if ($('koko-valinta').open) $('koko-valinta').close();
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = null;
-      for (const t of ['previoustrack', 'nexttrack']) navigator.mediaSession.setActionHandler(t, null);
+      for (const t of ['previoustrack', 'nexttrack', 'play', 'pause']) navigator.mediaSession.setActionHandler(t, null);
     }
   }
 
