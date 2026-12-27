@@ -24,11 +24,18 @@ const KokoSatu = (() => {
   }
 
   // ---------- Lataus ----------
+  // Puhelin voi katkaista haun, kun näyttö on lukittu: yritetään uudelleen pienen tauon jälkeen.
+  const odota = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function sitkeasti(tehtava) {
+    for (const tauko of [1000, 3000, 6000, 10000, 0]) {
+      try { return await tehtava(); } catch (e) { if (!tauko) throw e; await odota(tauko); }
+    }
+  }
   async function haeLuukku(n) {
     const [satu, kuvat, aani] = await Promise.all([
-      Suoja.hae(`sadut/${kaksi(n)}.json`).then((v) => (v ? v.json() : null)),
-      Sadunkuvat.haeKuvat(n),
-      Suoja.hae(`aani/Luukku${n}.m4a`).then((v) => (v ? v.blob() : null)).catch(() => null),
+      sitkeasti(() => Suoja.hae(`sadut/${kaksi(n)}.json`).then((v) => (v ? v.json() : null))),
+      sitkeasti(() => Sadunkuvat.haeKuvat(n)),
+      sitkeasti(() => Suoja.hae(`aani/Luukku${n}.m4a`).then((v) => (v ? v.blob() : null))),
     ]);
     if (!satu) throw new Error(`Luukun ${n} satua ei löytynyt`);
     return {
@@ -95,7 +102,8 @@ const KokoSatu = (() => {
     $('koko-huomio').textContent = '';
     const t = lataa(n);
     if (t.valmis) { nayta(n, t.valmis, aika); return; }
-    koko.aani.pause();
+    // Odotuksen ajan soi hiljaisuus, jotta lukittu puhelin antaa äänen jatkua, kun luukku on ladattu.
+    hiljaa();
     nykyinen = null;
     $('satu-otsikko').hidden = false;
     $('satu-otsikko').textContent = `Luukku ${n}`;
@@ -105,13 +113,35 @@ const KokoSatu = (() => {
     asetaNapit([]);
     t.lupaus.then((v) => { if (koko && oma === vuoro) nayta(n, v, aika); }).catch(() => {
       if (!koko || oma !== vuoro) return;
-      naytaTeksti(['Satua ei saatu haettua. Tarkista nettiyhteys.']);
-      asetaNapit([{ teksti: 'Yritä uudelleen', toiminto: () => siirry(n, aika) }]);
+      naytaTeksti(['Satua ei saatu vielä haettua. Yritetään uudelleen hetken päästä…']);
+      asetaNapit([{ teksti: 'Yritä nyt', toiminto: () => siirry(n, aika) }]);
+      uusiYritys = () => { if (koko && oma === vuoro) siirry(n, aika); };
+      setTimeout(() => uusiYritys && uusiYritys(), 15000);
     });
+  }
+  let uusiYritys = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && uusiYritys) uusiYritys();
+  });
+
+  function hiljaa() {
+    const a = koko.aani;
+    delete a.dataset.luukku;
+    a.loop = true;
+    if (a.src !== HILJAISUUS) a.src = HILJAISUUS;
+    a.play().catch(() => {});
+  }
+
+  // Seuraava luukku ladataan valmiiksi. Jos haku ei onnistu, yritetään uudelleen, kunnes onnistuu.
+  function esilataa(n) {
+    const oma = vuoro;
+    lataa(n).lupaus.catch(() => setTimeout(() => { if (koko && oma === vuoro) esilataa(n); }, 20000));
   }
 
   function nayta(n, v, aika) {
+    uusiYritys = null;
     const a = koko.aani;
+    a.loop = false;
     const kohdat = ajat[n];
     const alkusivu = v.aani && kohdat && kohdat.length === v.sivut.length ? sivuKohdassa(kohdat, aika) : 0;
     nykyinen = { luukku: n, sivut: v.sivut, aani: a, sivu: alkusivu, aanisivu: alkusivu };
@@ -132,7 +162,7 @@ const KokoSatu = (() => {
     naytaNimi(n, v.otsikko);
     lukitusnaytto(n, v.otsikko);
     siivoa(n, n + 1);
-    if (n < VIIMEINEN) lataa(n + 1).lupaus.catch(() => {});
+    if (n < VIIMEINEN) esilataa(n + 1);
   }
 
   // Puhelimen lukitusnäytön nimi ja painikkeet.
@@ -167,16 +197,13 @@ const KokoSatu = (() => {
       document.body.style.overflow = 'hidden';
     }
     // Hetken hiljaisuus napautuksen aikana saa puhelimen sallimaan toiston, vaikka lataus kestäisi.
-    if (!lataa(n).valmis) {
-      delete koko.aani.dataset.luukku;
-      koko.aani.src = HILJAISUUS;
-      koko.aani.play().catch(() => {});
-    }
+    if (!lataa(n).valmis) hiljaa();
     siirry(n, aika);
   }
 
   function lopeta() {
     vuoro++;
+    uusiYritys = null;
     koko = null;
     nykyinen = null;
     siivoa();

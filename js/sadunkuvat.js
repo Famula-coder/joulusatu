@@ -17,7 +17,9 @@ const Sadunkuvat = (() => {
   async function haeKuva(luukku, i) {
     for (const p of PAATTEET) {
       const osoite = await Suoja.osoite(`kuvitus/Luukku${luukku}-${i}.${p}`);
-      const kuva = osoite ? await lataa(osoite) : null;
+      // Salatussa versiossa kuva on jo haettu, joten sen piirtymistä ei odoteta:
+      // lukitussa puhelimessa kuvat eivät piirry, ja odotus pysäyttäisi koko sadun.
+      const kuva = osoite && Suoja.paalla ? Object.assign(new Image(), { src: osoite }) : osoite ? await lataa(osoite) : null;
       if (kuva) {
         kuva.alt = `Luukku ${luukku}, kuva ${i}`;
         return kuva;

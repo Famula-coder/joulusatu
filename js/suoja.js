@@ -32,9 +32,16 @@ const Suoja = (() => {
   }
 
   // Palauttaa tiedoston sisällön vastauksena, tai null jos tiedostoa ei ole.
+  // Katkennut yhteys (esim. lukitussa puhelimessa) yritetään uudelleen. Puuttuva tiedosto (404) ei ole virhe.
+  async function sitkea(osoite) {
+    for (const tauko of [1000, 3000, 6000, 0]) {
+      try { return await fetch(osoite); } catch (e) { if (!tauko) throw e; await new Promise((r) => setTimeout(r, tauko)); }
+    }
+  }
+
   async function hae(polku) {
     await valmis;
-    const vastaus = await fetch(asetus ? `${polku}.bin?v=${window.VERSIO || ''}` : polku);
+    const vastaus = await sitkea(asetus ? `${polku}.bin?v=${window.VERSIO || ''}` : polku);
     if (!vastaus.ok) return null;
     if (!asetus) return vastaus;
     const selko = await pura(new Uint8Array(await vastaus.arrayBuffer()), avain);
