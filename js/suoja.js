@@ -39,9 +39,29 @@ const Suoja = (() => {
     }
   }
 
-  async function hae(polku) {
+  // Tunnuksella haettu tiedosto (koko sadun ääni) jää laitteelle salattuna, eikä sitä tarvitse hakea uudelleen.
+  const LAATIKKO = 'joulusatu-aani';
+  async function muistista(osoite) {
+    try { return await (await caches.open(LAATIKKO)).match(osoite); } catch { return null; }
+  }
+  async function muistiin(osoite, vastaus) {
+    try { await (await caches.open(LAATIKKO)).put(osoite, vastaus); } catch { /* ei tilaa: haetaan ensi kerralla uudelleen */ }
+  }
+  async function siivoaMuisti(alku, tunnus) {
+    try {
+      const l = await caches.open(LAATIKKO);
+      for (const r of await l.keys()) if (r.url.includes(alku) && !r.url.endsWith(`?v=${tunnus}`)) await l.delete(r);
+    } catch { /* muisti ei käytössä */ }
+  }
+
+  async function hae(polku, tunnus = null) {
     await valmis;
-    const vastaus = await sitkea(asetus ? `${polku}.bin?v=${window.VERSIO || ''}` : polku);
+    const osoite = asetus ? `${polku}.bin?v=${tunnus || window.VERSIO || ''}` : polku;
+    let vastaus = tunnus && asetus ? await muistista(osoite) : null;
+    if (!vastaus) {
+      vastaus = await sitkea(osoite);
+      if (vastaus.ok && tunnus && asetus) await muistiin(osoite, vastaus.clone());
+    }
     if (!vastaus.ok) return null;
     if (!asetus) return vastaus;
     const selko = await pura(new Uint8Array(await vastaus.arrayBuffer()), avain);
@@ -99,5 +119,5 @@ const Suoja = (() => {
   }
 
   kaynnista();
-  return { paalla: !!asetus, valmis, hae, osoite };
+  return { paalla: !!asetus, valmis, hae, osoite, siivoaMuisti };
 })();

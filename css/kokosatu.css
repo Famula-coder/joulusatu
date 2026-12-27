@@ -63,3 +63,6 @@
 .koko-luukut button[aria-current] { color: #fff3d6; background: #a8382a; }
 .koko-luukut button:focus-visible { outline: 3px solid var(--kulta); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .koko-nimi { transition: none; } }
+
+/* Haun aikana ei ole vielä mitään kuunneltavaa tai taukoa. */
+#kuuntele[hidden] { display: none; }

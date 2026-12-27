@@ -5,8 +5,8 @@
 const KokoSatu = (() => {
   const VIIMEINEN = 24;
   const MUISTIPAIKKA = 'joulusatu-koko-' + VUOSI;
-  let koko = null;        // { luukku, aani } kun koko satu on auki
-  let vuoro = 0;          // kasvaa joka siirtymällä: myöhässä valmistunut lataus hylätään
+  let koko = null;        // { luukku, aani, valmis, alku } kun koko satu on auki; valmis = ääni on haettu
+  let vuoro = 0;          // kasvaa joka luukun vaihtuessa: myöhässä valmistunut lataus hylätään
   const ladatut = new Map(); // luukku → { lupaus, valmis }
 
   // ---------- Kuuntelukohta ----------
@@ -23,26 +23,15 @@ const KokoSatu = (() => {
     try { localStorage.removeItem(MUISTIPAIKKA); } catch { /* muisti ei käytössä */ }
   }
 
-  // ---------- Lataus ----------
-  // Puhelin voi katkaista haun, kun näyttö on lukittu: yritetään uudelleen pienen tauon jälkeen.
-  const odota = (ms) => new Promise((r) => setTimeout(r, ms));
-  async function sitkeasti(tehtava) {
-    for (const tauko of [1000, 3000, 6000, 10000, 0]) {
-      try { return await tehtava(); } catch (e) { if (!tauko) throw e; await odota(tauko); }
-    }
-  }
+  // ---------- Luukun teksti ja kuvat ----------
+  // Ääni ei odota näitä: jos haku viipyy, satu soi silti eteenpäin.
   async function haeLuukku(n) {
-    const [satu, kuvat, aani] = await Promise.all([
-      sitkeasti(() => Suoja.hae(`sadut/${kaksi(n)}.json`).then((v) => (v ? v.json() : null))),
-      sitkeasti(() => Sadunkuvat.haeKuvat(n)),
-      sitkeasti(() => Suoja.hae(`aani/Luukku${n}.m4a`).then((v) => (v ? v.blob() : null))),
+    const [satu, kuvat] = await Promise.all([
+      Suoja.hae(`sadut/${kaksi(n)}.json`).then((v) => (v ? v.json() : null)),
+      Sadunkuvat.haeKuvat(n),
     ]);
     if (!satu) throw new Error(`Luukun ${n} satua ei löytynyt`);
-    return {
-      otsikko: satu.otsikko,
-      sivut: satu.kohtaukset.map((k, i) => ({ kuva: kuvat[i] || null, kappaleet: k.kappaleet })),
-      aani: aani ? URL.createObjectURL(aani) : null,
-    };
+    return { otsikko: satu.otsikko, sivut: satu.kohtaukset.map((k, i) => ({ kuva: kuvat[i] || null, kappaleet: k.kappaleet })) };
   }
   function lataa(n) {
     if (!ladatut.has(n)) {
@@ -59,73 +48,117 @@ const KokoSatu = (() => {
       if (sailyta.includes(n)) continue;
       ladatut.delete(n);
       t.lupaus.then((v) => {
-        if (v.aani) URL.revokeObjectURL(v.aani);
         for (const s of v.sivut) if (s.kuva && s.kuva.src.startsWith('blob:')) URL.revokeObjectURL(s.kuva.src);
       }).catch(() => {});
     }
   }
 
-  // ---------- Soitto ----------
-  // Sama ääni-elementti soi koko ajan, ja seuraava luukku on ladattu valmiiksi.
-  // Näin vaihto tapahtuu heti, mikä auttaa myös, kun puhelimen näyttö on lukittu.
+  // ---------- Koko sadun ääni ----------
+  // Kaikki luukut ovat yhtenä yhtenäisenä äänenä (tyokalut/tee_kokosatu.py). Nukkuva puhelin tai tabletti
+  // pysäyttää sivun ohjelman eikä siksi aloita uutta ääntä, mutta jo soiva ääni soi loppuun asti.
+  // Ääni haetaan kokonaan ennen kuin satu alkaa, joten kesken kuuntelun ei tarvita nettiä eikä ohjelmaa.
+  const odota = (ms) => new Promise((r) => setTimeout(r, ms));
+  let tiedot = null;      // aani/koko.json: luukkujen alkukohdat
+  let osoite = null;      // valmiin äänen osoite
+  let haku = null;
+  let edistyminen = 0;
+  async function haePala(polku, tunnus) {
+    for (;;) {
+      try {
+        const v = await Promise.race([
+          Suoja.hae(polku, tunnus).then((x) => (x ? x.blob() : null)),
+          odota(60000).then(() => { throw new Error('haku kesti liian kauan'); }),
+        ]);
+        if (v) return v;
+      } catch { /* yritetään uudelleen */ }
+      await odota(3000);
+    }
+  }
+  function haeAani() {
+    if (haku) return haku;
+    haku = (async () => {
+      tiedot = JSON.parse(await (await haePala('aani/koko.json')).text());
+      const palat = new Array(tiedot.paloja);
+      let seuraava = 0;
+      let valmiita = 0;
+      const hakija = async () => {
+        while (seuraava < palat.length) {
+          const i = seuraava++;
+          palat[i] = await haePala(`aani/koko-${kaksi(i + 1)}.m4a`, tiedot.tunnus);
+          edistyminen = ++valmiita / palat.length;
+          naytaEdistyminen();
+        }
+      };
+      await Promise.all([hakija(), hakija(), hakija()]);
+      Suoja.siivoaMuisti('aani/koko-', tiedot.tunnus);
+      osoite = URL.createObjectURL(new Blob(palat, { type: 'audio/mp4' }));
+    })();
+    return haku;
+  }
+  function naytaEdistyminen() {
+    if (!koko || koko.valmis) return;
+    $('koko-huomio').textContent = `Haetaan koko satua: ${Math.round(edistyminen * 100)} %. Pidä näyttö auki, kunnes satu alkaa. Sen jälkeen näyttö saa sammua.`;
+  }
+
+  // Näyttö pidetään päällä vain haun ajan.
+  let valvoja = null;
+  async function valvo() {
+    try {
+      const v = await navigator.wakeLock.request('screen');
+      if (koko && !koko.valmis) valvoja = v; else v.release();
+    } catch { /* ei tuettu */ }
+  }
+  function saaNukkua() { if (valvoja) { valvoja.release().catch(() => {}); valvoja = null; } }
+
+  function luukkuKohdassa(t) {
+    let n = 1;
+    while (n < VIIMEINEN && t + 0.1 >= tiedot.alut[n]) n++; // kelaus voi osua hiukan alkukohdan eteen
+    return n;
+  }
+  // app.js laskee sivut luukun alusta. Tämä näyttää sille soivan luukun omana äänenään.
+  function luukunAani(n) {
+    const a = koko.aani;
+    const alku = tiedot.alut[n - 1];
+    return {
+      get currentTime() { return Math.max(0, a.currentTime - alku); },
+      set currentTime(t) { a.currentTime = alku + t; muista(n, t); },
+      get paused() { return a.paused; },
+      play: () => a.play(),
+      pause: () => a.pause(),
+      seekable: { length: 1, end: () => Infinity },
+    };
+  }
+
   function luoAani() {
     const a = new Audio();
-    let tallennettu = 0;
-    const oikea = () => koko && koko.aani === a && nykyinen && nykyinen.aani === a && a.dataset.luukku === String(koko.luukku);
-    for (const e of ['play', 'pause', 'ended']) a.addEventListener(e, paivitaKuuntele);
-    a.addEventListener('playing', () => { if (a.dataset.luukku) soitettava = null; });
-    a.addEventListener('timeupdate', () => {
+    let tallennettu = -10;
+    const oikea = () => koko && koko.aani === a && koko.valmis;
+    const seuraa = () => {
       if (!oikea()) return;
-      seuraaAanta(a);
-      if (Math.abs(a.currentTime - tallennettu) >= 3) { tallennettu = a.currentTime; muista(koko.luukku, tallennettu); }
-    });
-    a.addEventListener('pause', () => { if (oikea() && !a.ended) muista(koko.luukku, a.currentTime); });
+      const n = luukkuKohdassa(a.currentTime);
+      if (n !== koko.luukku) nayta(n);
+      else if (nykyinen) seuraaAanta(soiva);
+      if (Math.abs(a.currentTime - tallennettu) >= 3) {
+        tallennettu = a.currentTime;
+        muista(n, a.currentTime - tiedot.alut[n - 1]);
+      }
+    };
+    for (const e of ['play', 'playing', 'pause', 'ended']) a.addEventListener(e, paivitaKuuntele);
+    a.addEventListener('timeupdate', seuraa);
+    a.addEventListener('playing', () => { if (oikea()) $('koko-huomio').textContent = ''; });
+    // Kun laite herää, näytetään heti se luukku ja sivu, jota ääni on lukemassa.
+    koko.heraa = () => { if (document.visibilityState === 'visible') { seuraa(); if (!koko.valmis) valvo(); } };
+    document.addEventListener('visibilitychange', koko.heraa);
     a.addEventListener('ended', () => {
       if (!oikea()) return;
-      if (koko.luukku < VIIMEINEN) siirry(koko.luukku + 1);
-      else { unohda(); naytaSivu(nykyinen.sivut.length - 1); }
+      if (koko.luukku !== VIIMEINEN) nayta(VIIMEINEN);
+      unohda();
+      if (nykyinen) naytaSivu(nykyinen.sivut.length - 1);
     });
-    a.addEventListener('error', () => { if (oikea()) ilmanAanta(); });
     return a;
   }
 
-  function ilmanAanta() {
-    soiva = null;
-    $('kuuntele').hidden = true;
-    $('koko-huomio').textContent = 'Tämän luukun ääni puuttuu vielä. Voit lukea sen itse.';
-  }
-
-  function siirry(n, aika = 0) {
-    const oma = ++vuoro;
-    koko.luukku = n;
-    muista(n, aika);
-    $('koko-kohta').textContent = `Luukku ${n} / ${VIIMEINEN}`;
-    $('koko-huomio').textContent = '';
-    const t = lataa(n);
-    if (t.valmis) { nayta(n, t.valmis, aika); return; }
-    // Odotuksen ajan soi hiljaisuus, jotta lukittu puhelin antaa äänen jatkua, kun luukku on ladattu.
-    hiljaa();
-    nykyinen = null;
-    $('satu-otsikko').hidden = false;
-    $('satu-otsikko').textContent = `Luukku ${n}`;
-    $('kuva').replaceChildren();
-    naytaTeksti(['Hetkinen, satu avautuu…']);
-    $('sivu').textContent = '';
-    asetaNapit([]);
-    t.lupaus.then((v) => { if (koko && oma === vuoro) nayta(n, v, aika); }).catch(() => {
-      if (!koko || oma !== vuoro) return;
-      naytaTeksti(['Satua ei saatu vielä haettua. Yritetään uudelleen hetken päästä…']);
-      asetaNapit([{ teksti: 'Yritä nyt', toiminto: () => siirry(n, aika) }]);
-      uusiYritys = () => { if (koko && oma === vuoro) siirry(n, aika); };
-      setTimeout(() => uusiYritys && uusiYritys(), 15000);
-    });
-  }
-  let uusiYritys = null;
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && uusiYritys) uusiYritys();
-  });
-
-  // Sekunnin hiljaisuus, joka soi silmukassa odotuksen ajan (pelkkä yhden näytteen ääni ei kelpaa kaikille puhelimille).
+  // Sekunnin hiljaisuus soi silmukassa haun ajan: napautus antaa luvan samalle ääni-elementille.
   const HILJAINEN = (() => {
     const n = 8000, b = new ArrayBuffer(44 + n), d = new DataView(b);
     const k = (o, t) => [...t].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
@@ -135,64 +168,56 @@ const KokoSatu = (() => {
     k(36, 'data'); d.setUint32(40, n, true); new Uint8Array(b, 44).fill(128);
     return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
   })();
-  function hiljaa() {
-    const a = koko.aani;
-    delete a.dataset.luukku;
-    a.loop = true;
-    if (a.src !== HILJAINEN) a.src = HILJAINEN;
-    soita(a);
+
+  function kaynnista() {
+    koko.aani.play().catch(() => {
+      if (koko && koko.aani.paused) $('koko-huomio').textContent = 'Satu on valmis. Paina Kuuntele, niin se alkaa.';
+    });
   }
 
-  // Ääni käynnistetään sitkeästi: jos puhelin ei heti anna soittaa, yritetään uudelleen,
-  // kun ääni on latautunut, hetken päästä, kun näyttö avataan tai kun ruutua kosketetaan.
-  let soitettava = null;
-  function soita(a) {
-    soitettava = a;
-    let kerta = 0;
-    const yrita = () => {
-      if (soitettava !== a || !koko || koko.aani !== a || !a.paused) return;
-      a.play().catch(() => { if (++kerta <= 8) setTimeout(yrita, 500 * kerta); });
+  // Siirtyy luukkuun. Ääntä vain kelataan: se ei vaihdu eikä lopu.
+  function siirry(n, aika = 0) {
+    muista(n, aika);
+    if (!koko.valmis) { koko.alku = aika; nayta(n); return; }
+    koko.aani.currentTime = tiedot.alut[n - 1] + aika;
+    nayta(n, aika);
+    if (koko.aani.paused) kaynnista();
+  }
+
+  function nayta(n, aika = 0) {
+    const oma = ++vuoro;
+    const oikea = () => koko && oma === vuoro;
+    koko.luukku = n;
+    nykyinen = null;
+    $('koko-kohta').textContent = `Luukku ${n} / ${VIIMEINEN}`;
+    if (koko.valmis) { soiva = luukunAani(n); $('kuuntele').hidden = false; paivitaKuuntele(); }
+    const nayttaa = (v) => {
+      const kohdat = ajat[n];
+      const nyt = koko.valmis ? Math.max(aika, soiva.currentTime) : koko.alku;
+      const sivu = kohdat && kohdat.length === v.sivut.length ? sivuKohdassa(kohdat, nyt) : 0;
+      nykyinen = { luukku: n, sivut: v.sivut, aani: soiva || { currentTime: 0, seekable: { length: 0 } }, sivu, aanisivu: sivu };
+      $('satu-otsikko').textContent = `${n}. ${v.otsikko}`;
+      naytaSivu(sivu);
+      if (koko.valmis && nyt < 5) naytaNimi(n, v.otsikko);
+      lukitusnaytto(n, v.otsikko);
+      siivoa(n, n + 1);
+      if (n < VIIMEINEN) lataa(n + 1).lupaus.catch(() => {});
     };
-    a.addEventListener('canplay', yrita, { once: true });
-    a.play().then(paivitaKuuntele, () => { paivitaKuuntele(); setTimeout(yrita, 300); });
-  }
-  const yritaHeti = () => { if (soitettava && koko && soitettava.paused) soitettava.play().catch(() => {}); };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') yritaHeti(); });
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#kuuntele')) yritaHeti(); }, true);
-  $('kuuntele').addEventListener('click', () => { soitettava = null; }, true); // oma tauko-painallus pysyy taukona
-
-  // Seuraava luukku ladataan valmiiksi. Jos haku ei onnistu, yritetään uudelleen, kunnes onnistuu.
-  function esilataa(n, sitten = null) {
-    const oma = vuoro;
-    lataa(n).lupaus.then(() => { if (sitten && koko && oma === vuoro) esilataa(sitten); },
-      () => setTimeout(() => { if (koko && oma === vuoro) esilataa(n, sitten); }, 20000));
-  }
-
-  function nayta(n, v, aika) {
-    uusiYritys = null;
-    const a = koko.aani;
-    a.loop = false;
-    const kohdat = ajat[n];
-    const alkusivu = v.aani && kohdat && kohdat.length === v.sivut.length ? sivuKohdassa(kohdat, aika) : 0;
-    nykyinen = { luukku: n, sivut: v.sivut, aani: a, sivu: alkusivu, aanisivu: alkusivu };
-    $('satu-otsikko').textContent = `${n}. ${v.otsikko}`;
-    if (v.aani) {
-      soiva = a;
-      a.dataset.luukku = n;
-      a.src = v.aani;
-      if (aika > 0) a.currentTime = aika;
-      $('kuuntele').hidden = false;
-      soita(a);
-    } else {
-      a.pause();
-      delete a.dataset.luukku;
-      ilmanAanta();
+    const yrita = () => {
+      if (!oikea()) return;
+      const t = lataa(n);
+      if (t.valmis) { nayttaa(t.valmis); return; }
+      t.lupaus.then((v) => { if (oikea()) nayttaa(v); }, () => setTimeout(yrita, 5000));
+    };
+    if (!lataa(n).valmis) {
+      $('satu-otsikko').hidden = false;
+      $('satu-otsikko').textContent = `Luukku ${n}`;
+      $('kuva').replaceChildren();
+      naytaTeksti(['Hetkinen, satu avautuu…']);
+      $('sivu').textContent = '';
+      asetaNapit([]);
     }
-    naytaSivu(alkusivu);
-    naytaNimi(n, v.otsikko);
-    lukitusnaytto(n, v.otsikko);
-    siivoa(n, n + 1, n + 2);
-    if (n < VIIMEINEN) esilataa(n + 1, n + 2 <= VIIMEINEN ? n + 2 : null);
+    yrita();
   }
 
   // Puhelimen lukitusnäytön nimi ja painikkeet.
@@ -205,7 +230,7 @@ const KokoSatu = (() => {
     navigator.mediaSession.setActionHandler('previoustrack', n > 1 ? () => siirry(n - 1) : null);
     navigator.mediaSession.setActionHandler('nexttrack', n < VIIMEINEN ? () => siirry(n + 1) : null);
     navigator.mediaSession.setActionHandler('play', () => { if (koko) koko.aani.play().catch(() => {}); });
-    navigator.mediaSession.setActionHandler('pause', () => { if (koko) { soitettava = null; koko.aani.pause(); } });
+    navigator.mediaSession.setActionHandler('pause', () => { if (koko) koko.aani.pause(); });
   }
 
   // ---------- Näkymä ----------
@@ -221,26 +246,48 @@ const KokoSatu = (() => {
 
   function aloita(n, aika = 0) {
     $('koko-valinta').close();
-    if (!koko) {
-      lopetaAani();
-      koko = { luukku: n, aani: luoAani() };
-      $('satu').hidden = false;
-      $('koko-palkki').hidden = false;
-      document.body.style.overflow = 'hidden';
-    }
-    // Hetken hiljaisuus napautuksen aikana saa puhelimen sallimaan toiston, vaikka lataus kestäisi.
-    if (!lataa(n).valmis) hiljaa();
-    else { koko.aani.src = HILJAINEN; koko.aani.play().catch(() => {}); } // napautus avaa äänen käyttöön
+    if (koko) { siirry(n, aika); return; }
+    lopetaAani();
+    const oma = koko = { luukku: n, aani: null, valmis: false, alku: aika };
+    const a = oma.aani = luoAani();
+    $('satu').hidden = false;
+    $('kuuntele').hidden = true;
+    $('koko-palkki').hidden = false;
+    document.body.style.overflow = 'hidden';
+    a.loop = true;
+    a.src = HILJAINEN;
+    a.play().catch(() => {});
     siirry(n, aika);
+    naytaEdistyminen();
+    valvo();
+    haeAani().then(() => {
+      if (koko !== oma) return;
+      a.loop = false;
+      a.src = osoite;
+      a.addEventListener('loadedmetadata', () => {
+        if (koko !== oma) return;
+        a.currentTime = tiedot.alut[oma.luukku - 1] + oma.alku; // iPhone hyväksyy kohdan vasta tässä
+        oma.valmis = true;
+        $('koko-huomio').textContent = '';
+        saaNukkua();
+        nayta(oma.luukku, oma.alku);
+      }, { once: true });
+      kaynnista();
+    });
   }
 
   function lopeta() {
     vuoro++;
-    uusiYritys = null;
-    soitettava = null;
+    document.removeEventListener('visibilitychange', koko.heraa);
+    koko.aani.pause();
+    koko.aani.removeAttribute('src');
+    koko.aani.load();
+    soiva = null;
     koko = null;
     nykyinen = null;
+    saaNukkua();
     siivoa();
+    $('koko-huomio').textContent = '';
     $('koko-palkki').hidden = true;
     clearTimeout(nimiAjastin);
     $('koko-nimi').classList.remove('nakyy');
@@ -288,7 +335,7 @@ const KokoSatu = (() => {
     <div id="koko-nimi" class="koko-nimi" aria-hidden="true"><p><small></small><strong></strong></p></div>
     <dialog id="koko-valinta" class="koko-valinta" aria-labelledby="koko-otsikko">
       <h2 id="koko-otsikko">Koko satu</h2>
-      <p id="koko-kesto">Kaikki 24 luukkua peräkkäin, noin 2 ja puoli tuntia. Voit lopettaa milloin vain ja jatkaa samasta kohdasta.</p>
+      <p id="koko-kesto">Kaikki 24 luukkua peräkkäin, noin 2 ja puoli tuntia. Voit lopettaa milloin vain ja jatkaa samasta kohdasta. Ensimmäisellä kerralla satu haetaan laitteelle (56 Mt), mieluiten wifissä.</p>
       <button id="koko-jatka" class="nappi" type="button" hidden></button>
       <button id="koko-alusta" class="nappi" type="button">Aloita alusta</button>
       <h3>Valitse luukku</h3>
@@ -323,7 +370,7 @@ const KokoSatu = (() => {
     paivitaNappi();
   }).observe($('satu'), { attributes: true, attributeFilter: ['hidden'] });
   window.addEventListener('pagehide', () => {
-    if (koko && soiva && nykyinen && !soiva.ended) muista(koko.luukku, soiva.currentTime);
+    if (koko && koko.valmis && !koko.aani.ended) muista(koko.luukku, soiva.currentTime);
   });
   paivitaNappi();
   return {};
